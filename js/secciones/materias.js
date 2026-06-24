@@ -9,17 +9,13 @@ async function abrirMaterias(idSeccion) {
   document.getElementById("materiasInfoSeccion").innerText =
     `${sec.nombre} — ${sec.grado}° ${sec.letra}`;
 
-  const res = await fetch(`/functions/v1/secciones-listar-materias?id_seccion=${idSeccion}`, {
-    headers: { Authorization: `Bearer ${session.access_token}` }
-  });
-
-  const data = await res.json();
-  window._materiasSeccion = data;
+  const data = await API.secciones.listarMaterias(idSeccion);
+  window._materiasSeccion = Array.isArray(data) ? data : data?.materias || [];
 
   const tbody = document.getElementById("tablaMateriasSeccion");
   tbody.innerHTML = "";
 
-  data.forEach(m => {
+  window._materiasSeccion.forEach(m => {
     tbody.innerHTML += `
       <tr>
         <td>${m.nombre_materia}</td>
@@ -45,18 +41,9 @@ function quitarMateria(idSeccion, idMateria) {
   confirmarAccion(
     "¿Seguro que deseas quitar esta materia de la sección?",
     async () => {
-      const res = await fetch("/functions/v1/secciones-quitar-materia", {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`
-        },
-        body: JSON.stringify({ id_seccion: idSeccion, id_materia: idMateria })
-      });
+      const data = await API.secciones.quitarMateria(idSeccion, idMateria);
 
-      const data = await res.json();
-
-      if (data.error) {
+      if (data?.error) {
         alert("Error: " + data.error);
         return;
       }

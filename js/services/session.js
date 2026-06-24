@@ -65,7 +65,10 @@ const sessionAPI = {
    */
   estaAutenticado: () => {
     const sesion = sessionAPI.obtenerSesion();
-    return sesion && sesion.user_id && ALLOWED_ROLES.includes(sesion.rol_principal) ? true : false;
+    if (!sesion || !sesion.user_id) return false;
+
+    const rol = sesion.rol_principal || sesion.todos_roles?.find((role) => ALLOWED_ROLES.includes(role)) || null;
+    return Boolean(rol && ALLOWED_ROLES.includes(rol));
   },
 
   /**

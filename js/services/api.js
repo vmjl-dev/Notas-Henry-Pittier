@@ -7,6 +7,40 @@ const API_CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_9yQQumW9JF5A-NjFjtp3Og_7HBfSDpr',
 };
 
+const normalizeRoleName = (value) => {
+  const normalized = String(value || '').trim().toLowerCase().replace(/\s+/g, '_');
+  const roles = {
+    superadmin: 'Superadmin',
+    directivo: 'Directivo',
+    docente: 'Docente',
+    control_estudios: 'Control_estudios',
+    evaluacion_docente: 'Evaluacion_docente',
+    estudiante: 'Estudiante',
+    admin: 'Superadmin',
+  };
+  return roles[normalized] || value || '';
+};
+
+const normalizeUser = (user = {}) => {
+  const metadata = user?.user_metadata || user?.metadata || {};
+  const rawRol = user?.rol_principal || user?.rol || user?.role || metadata?.rol || metadata?.role || '';
+  const disabledValue = user?.deshabilitado ?? user?.disabled ?? user?.is_disabled ?? user?.activo === false;
+
+  return {
+    ...user,
+    id: user?.id || user?.user_id || user?.userId || null,
+    user_id: user?.user_id || user?.id || user?.userId || null,
+    email: user?.email || metadata?.email || '',
+    nombre: user?.nombre || user?.nombres || metadata?.nombre || metadata?.nombres || '',
+    apellido: user?.apellido || user?.apellidos || metadata?.apellido || metadata?.apellidos || '',
+    cedula: user?.cedula || user?.ci || metadata?.cedula || metadata?.ci || '',
+    rol: normalizeRoleName(rawRol),
+    rol_principal: normalizeRoleName(rawRol),
+    deshabilitado: Boolean(disabledValue),
+    activo: user?.activo ?? user?.enabled ?? !Boolean(disabledValue),
+  };
+};
+
 // ============================================================================
 // USUARIOS - User Management
 // ============================================================================
@@ -50,7 +84,15 @@ const usuariosAPI = {
       }
     );
     if (error) throw error;
-    return data;
+
+    if (Array.isArray(data)) return data.map(normalizeUser);
+    if (data && typeof data === 'object') {
+      const payload = data.data || data.registros || data.users || [];
+      if (Array.isArray(payload)) return payload.map(normalizeUser);
+      return [normalizeUser(data)];
+    }
+
+    return [];
   },
 
   /**
@@ -66,7 +108,13 @@ const usuariosAPI = {
       }
     );
     if (error) throw error;
-    return data;
+
+    if (data && typeof data === 'object') {
+      const payload = data.data || data.user || data.result || data;
+      return normalizeUser(payload);
+    }
+
+    return null;
   },
 
   /**
@@ -143,6 +191,25 @@ const usuariosAPI = {
       {
         method: 'POST',
         body: { email },
+      }
+    );
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Consultar registros de auditoría (solo Superadmin)
+   * POST /functions/v1/modulo-usuarios
+   */
+  consultarAuditoria: async (filters = {}) => {
+    const { data, error } = await supabase.functions.invoke(
+      'modulo-usuarios',
+      {
+        method: 'POST',
+        body: {
+          action: 'consultar-auditoria',
+          ...filters,
+        },
       }
     );
     if (error) throw error;
@@ -298,10 +365,13 @@ const seccionesAPI = {
    */
   listar: async (filters = {}) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-listar',
+      'modulo-secciones',
       {
-        method: 'GET',
-        body: filters,
+        method: 'POST',
+        body: {
+          action: 'listar-secciones',
+          ...filters,
+        },
       }
     );
     if (error) throw error;
@@ -314,10 +384,13 @@ const seccionesAPI = {
    */
   crear: async (seccionData) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-crear',
+      'modulo-secciones',
       {
         method: 'POST',
-        body: seccionData,
+        body: {
+          action: 'crear-seccion',
+          ...seccionData,
+        },
       }
     );
     if (error) throw error;
@@ -330,10 +403,14 @@ const seccionesAPI = {
    */
   editar: async (seccionId, updates) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-editar',
+      'modulo-secciones',
       {
         method: 'POST',
-        body: { seccion_id: seccionId, ...updates },
+        body: {
+          action: 'editar-seccion',
+          id_seccion: seccionId,
+          ...updates,
+        },
       }
     );
     if (error) throw error;
@@ -346,13 +423,14 @@ const seccionesAPI = {
    */
   asignarDocente: async (seccionId, materiaId, docenteId) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-asignar-docente',
+      'modulo-secciones',
       {
         method: 'POST',
         body: {
-          seccion_id: seccionId,
-          materia_id: materiaId,
-          docente_id: docenteId,
+          action: 'asignar-docente',
+          p_id_seccion: seccionId,
+          p_id_materia: materiaId,
+          p_id_docente: docenteId,
         },
       }
     );
@@ -386,10 +464,13 @@ const seccionesAPI = {
    */
   listarMaterias: async (seccionId) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-listar-materias',
+      'modulo-secciones',
       {
-        method: 'GET',
-        body: { seccion_id: seccionId },
+        method: 'POST',
+        body: {
+          action: 'listar-materias-seccion',
+          p_id_seccion: seccionId,
+        },
       }
     );
     if (error) throw error;
@@ -402,12 +483,13 @@ const seccionesAPI = {
    */
   agregarMateria: async (seccionId, materiaId) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-agregar-materia',
+      'modulo-secciones',
       {
         method: 'POST',
         body: {
-          seccion_id: seccionId,
-          materia_id: materiaId,
+          action: 'asignar-materia',
+          p_id_seccion: seccionId,
+          p_id_materia: materiaId,
         },
       }
     );
@@ -440,11 +522,12 @@ const seccionesAPI = {
    */
   clonarAOtroAnio: async (seccionId, anioDestino) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-clonar-otro-anio',
+      'modulo-secciones',
       {
         method: 'POST',
         body: {
-          seccion_id: seccionId,
+          action: 'clonar-seccion-otro-anio',
+          id_seccion: seccionId,
           anio_destino: anioDestino,
         },
       }
@@ -459,10 +542,13 @@ const seccionesAPI = {
    */
   toggle: async (seccionId) => {
     const { data, error } = await supabase.functions.invoke(
-      'secciones-toggle',
+      'modulo-secciones',
       {
         method: 'POST',
-        body: { seccion_id: seccionId },
+        body: {
+          action: 'toggle-seccion',
+          id_seccion: seccionId,
+        },
       }
     );
     if (error) throw error;
@@ -576,6 +662,170 @@ const estudiantesAPI = {
 };
 
 // ============================================================================
+// EVALUACIONES - Evaluation planning and grading
+// ============================================================================
+
+const normalizeEvaluaciones = (items = []) => (items || []).map((item) => {
+  const normalizedId = item.id_evaluacion ?? item.id ?? item.id_evaluacion ?? null;
+  return {
+    ...item,
+    id: normalizedId,
+    nombre_evaluacion: item.nombre_evaluacion || item.nombre || '',
+    tipo_evaluacion_id: item.tipo_evaluacion_id ?? item.tecnica ?? null,
+    instrumento_id: item.instrumento_id ?? item.instrumento ?? null,
+    porcentaje: item.porcentaje ?? null,
+    valor_maximo: item.valor_maximo ?? null,
+    tipos_evaluacion: item.tipos_evaluacion || (item.tecnica ? { nombre: item.tecnica } : null),
+    instrumentos_evaluacion: item.instrumentos_evaluacion || (item.instrumento ? { nombre: item.instrumento } : null),
+  };
+});
+
+const evaluacionesAPI = {
+  listar: async (filters = {}) => {
+    const { docente_id = null, seccion_id = null, materia_id = null, lapso_id = null } = filters;
+
+    let query = supabase
+      .from('evaluaciones')
+      .select(`
+        id,
+        id_evaluacion,
+        nombre_evaluacion,
+        tipo_evaluacion_id,
+        instrumento_id,
+        fecha,
+        valor_maximo,
+        porcentaje,
+        descripcion,
+        tipos_evaluacion (nombre),
+        instrumentos_evaluacion (nombre)
+      `)
+      .order('fecha', { ascending: true });
+
+    if (docente_id) query = query.eq('docente_id', docente_id);
+    if (seccion_id) query = query.eq('seccion_id', seccion_id);
+    if (materia_id) query = query.eq('materia_id', materia_id);
+    if (lapso_id) query = query.eq('lapso_id', lapso_id);
+
+    const { data, error } = await query;
+    if (!error && data) return normalizeEvaluaciones(data);
+
+    let fallbackQuery = supabase
+      .from('evaluaciones_lapsos')
+      .select(`
+        id_evaluacion,
+        nombre,
+        tecnica,
+        instrumento,
+        fecha,
+        valor_maximo,
+        porcentaje,
+        descripcion,
+        lapso_id,
+        materia_id,
+        seccion_id,
+        docente_id
+      `)
+      .order('fecha', { ascending: true });
+
+    if (docente_id) fallbackQuery = fallbackQuery.eq('docente_id', docente_id);
+    if (seccion_id) fallbackQuery = fallbackQuery.eq('seccion_id', seccion_id);
+    if (materia_id) fallbackQuery = fallbackQuery.eq('materia_id', materia_id);
+    if (lapso_id) fallbackQuery = fallbackQuery.eq('lapso_id', lapso_id);
+
+    const { data: fallbackData, error: fallbackError } = await fallbackQuery;
+    if (fallbackError) throw fallbackError;
+    return normalizeEvaluaciones(fallbackData || []);
+  },
+
+  crear: async (payload) => {
+    const { data, error } = await supabase.functions.invoke(
+      'modulo-notas',
+      {
+        method: 'POST',
+        body: {
+          action: 'configurar-planilla',
+          data: {
+            docente_id: payload.docente_id,
+            seccion_id: payload.seccion_id,
+            materia_id: payload.materia_id,
+            lapso_id: payload.lapso_id,
+            evaluaciones: [{
+              nombre: payload.nombre,
+              porcentaje: payload.porcentaje,
+              fecha: payload.fecha,
+              tecnica: payload.tecnica,
+              instrumento: payload.instrumento,
+              valor_maximo: payload.valor_maximo,
+              descripcion: payload.descripcion,
+            }],
+          },
+        },
+      }
+    );
+    if (error) throw error;
+    return data;
+  },
+
+  guardarNotas: async (evaluacionId, notas) => {
+    const { data, error } = await supabase.functions.invoke(
+      'modulo-notas',
+      {
+        method: 'POST',
+        body: {
+          action: 'registrar-planilla',
+          data: {
+            evaluacion_id: evaluacionId,
+            notas,
+          },
+        },
+      }
+    );
+    if (error) throw error;
+    return data;
+  },
+
+  obtenerPorId: async (evaluacionId) => {
+    const { data, error } = await supabase
+      .from('evaluaciones')
+      .select(`
+        id,
+        id_evaluacion,
+        nombre_evaluacion,
+        tipo_evaluacion_id,
+        instrumento_id,
+        fecha,
+        valor_maximo,
+        porcentaje,
+        descripcion,
+        tipos_evaluacion (nombre),
+        instrumentos_evaluacion (nombre)
+      `)
+      .eq('id', evaluacionId)
+      .single();
+
+    if (!error && data) return normalizeEvaluaciones([data])[0];
+
+    const { data: fallbackData, error: fallbackError } = await supabase
+      .from('evaluaciones_lapsos')
+      .select(`
+        id_evaluacion,
+        nombre,
+        tecnica,
+        instrumento,
+        fecha,
+        valor_maximo,
+        porcentaje,
+        descripcion
+      `)
+      .eq('id_evaluacion', evaluacionId)
+      .single();
+
+    if (fallbackError) throw fallbackError;
+    return fallbackData ? normalizeEvaluaciones([fallbackData])[0] : null;
+  },
+};
+
+// ============================================================================
 // EXPORTAR TODOS LOS SERVICIOS
 // ============================================================================
 
@@ -584,6 +834,7 @@ const API = {
   periodos: periodosAPI,
   secciones: seccionesAPI,
   estudiantes: estudiantesAPI,
+  evaluaciones: evaluacionesAPI,
 };
 
 window.API = API;

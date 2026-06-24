@@ -33,18 +33,9 @@ async function guardarEdicionSeccion(event) {
   };
 
   try {
-    const res = await fetch("/functions/v1/secciones-editar", {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`
-      },
-      body: JSON.stringify(body)
-    });
+    const data = await API.secciones.editar(body.id_seccion, body);
 
-    const data = await res.json();
-
-    if (data.error) {
+    if (data?.error) {
       alert("Error: " + data.error);
       return;
     }
@@ -68,18 +59,9 @@ function toggleSeccion(idSeccion) {
   confirmarAccion(
     `¿Seguro que deseas ${accion} la sección "${sec.nombre}"?`,
     async () => {
-      const res = await fetch("/functions/v1/secciones-toggle", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`
-        },
-        body: JSON.stringify({ id_seccion: idSeccion })
-      });
+      const data = await API.secciones.toggle(idSeccion);
 
-      const data = await res.json();
-
-      if (data.error) {
+      if (data?.error) {
         alert("Error: " + data.error);
         return;
       }

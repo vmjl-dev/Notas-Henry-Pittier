@@ -71,30 +71,10 @@ document.getElementById("btnConfirmarPromocion").addEventListener("click", async
   btn.disabled = true;
 
   try {
-    const res = await fetch("/functions/v1/promover-estudiante", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${window._session.access_token}`
-      },
-      body: JSON.stringify({
-        id_inscripcion,
-        nuevo_grado,
-        nueva_seccion
-      })
-    });
+    const data = await API.estudiantes.promover(id_inscripcion);
 
-    // Si la respuesta no es JSON válido
-    let data;
-    try {
-      data = await res.json();
-    } catch {
-      alert("Error inesperado del servidor.");
-      return;
-    }
-
-    if (!data.ok) {
-      alert("Error: " + data.error);
+    if (!data?.ok) {
+      alert("Error: " + (data?.error || "Error inesperado"));
       return;
     }
 

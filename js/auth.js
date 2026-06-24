@@ -33,13 +33,18 @@ async function obtenerRolPrincipal(userId) {
 
     // 3) Transformar el nombre de la BD a la forma esperada por el frontend
     //    Ej: 'superadmin' -> 'Superadmin', 'control_estudios' -> 'Control_estudios'
-    const nombreBD = rData.nombre || '';
-    const rolPrincipal = nombreBD ? nombreBD.charAt(0).toUpperCase() + nombreBD.slice(1) : '';
+    const nombreBD = (rData.nombre || '').trim();
+    const rolPrincipal = nombreBD
+      ? nombreBD
+          .split('_')
+          .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+          .join('_')
+      : '';
 
     return {
       rol_principal: rolPrincipal,
       role_id: idRol || null,
-      todos_roles: nombreBD ? [nombreBD] : [],
+      todos_roles: nombreBD ? [nombreBD, rolPrincipal] : [],
     };
   } catch (err) {
     console.warn('No se pudo obtener rol, asignando por defecto:', err);

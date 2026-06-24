@@ -319,7 +319,8 @@
       document.querySelectorAll('.nav-item').forEach(item => {
         item.classList.remove('active');
       });
-      event.target.closest('.nav-item').classList.add('active');
+      const activeLink = document.querySelector(`.nav-item[href*="${seccion}"]`);
+      if (activeLink) activeLink.classList.add('active');
 
       switch(seccion) {
         case 'inicio':
@@ -440,9 +441,9 @@
           tabla.innerHTML = usuarios.map(u => `
             <tr>
               <td><strong>${u.email}</strong></td>
-              <td>${u.user_metadata?.nombre || ''} ${u.user_metadata?.apellido || ''}</td>
-              <td><span class="badge badge-rol" style="background-color: #e3f2fd; color: #0056b3;">${u.rol || 'Sin rol'}</span></td>
-              <td>${u.user_metadata?.cedula || '-'}</td>
+          <td>${u.nombre || ''} ${u.apellido || ''}</td>
+          <td><span class="badge badge-rol" style="background-color: #e3f2fd; color: #0056b3;">${u.rol || 'Sin rol'}</span></td>
+          <td>${u.cedula || '-'}</td>
               <td>
                 <span class="badge ${u.deshabilitado ? 'estado-inactivo' : 'estado-activo'}">
                   ${u.deshabilitado ? 'Inactivo' : 'Activo'}
@@ -500,7 +501,7 @@
         if (usuarios && usuarios.length > 0) {
           tabla.innerHTML = usuarios.map(u => `
             <tr>
-              <td><strong>${u.user_metadata?.nombre || ''} ${u.user_metadata?.apellido || ''}</strong></td>
+              <td><strong>${u.nombre || ''} ${u.apellido || ''}</strong></td>
               <td>${u.email}</td>
               <td><span class="badge" style="background-color: #e3f2fd; color: #0056b3;">${u.rol || 'Sin rol'}</span></td>
               <td>
@@ -527,9 +528,120 @@
           <h2><i class="bi bi-file-earmark-text"></i> Auditoría del Sistema</h2>
         </div>
         <div class="alert alert-info">
-          <i class="bi bi-info-circle"></i> Módulo de auditoría - Se mostrará el historial de cambios realizados en el sistema.
+          <i class="bi bi-info-circle"></i> Consulta el historial de cambios críticos del sistema. Esta vista solo está disponible para Superadmin.
         </div>
+
+        <div class="card mb-4">
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-3">
+                <label class="form-label">Tabla</label>
+                <input type="text" id="auditTabla" class="form-control" placeholder="ej. calificaciones">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Operación</label>
+                <select id="auditOperacion" class="form-select">
+                  <option value="">Todas</option>
+                  <option value="INSERT">INSERT</option>
+                  <option value="UPDATE">UPDATE</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Usuario</label>
+                <input type="text" id="auditUsuario" class="form-control" placeholder="ID de usuario">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Registro</label>
+                <input type="text" id="auditRegistro" class="form-control" placeholder="ID del registro">
+              </div>
+            </div>
+            <div class="row g-3 mt-1">
+              <div class="col-md-3">
+                <label class="form-label">Límite</label>
+                <input type="number" id="auditLimit" class="form-control" value="100" min="1" max="500">
+              </div>
+              <div class="col-md-9 d-flex align-items-end">
+                <button class="btn btn-danger" onclick="consultarAuditoria()">
+                  <i class="bi bi-search"></i> Consultar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="auditoriaResultados"></div>
       `;
+
+      await consultarAuditoria();
+    }
+
+    async function consultarAuditoria() {
+      const resultados = document.getElementById('auditoriaResultados');
+      const tabla = document.getElementById('auditTabla').value.trim();
+      const operacion = document.getElementById('auditOperacion').value.trim();
+      const usuario = document.getElementById('auditUsuario').value.trim();
+      const registro = document.getElementById('auditRegistro').value.trim();
+      const limit = document.getElementById('auditLimit').value.trim();
+
+      resultados.innerHTML = '<div class="text-muted">Consultando auditoría...</div>';
+
+      try {
+        const payload = {};
+        if (tabla) payload.tabla = tabla;
+        if (operacion) payload.operacion = operacion;
+        if (usuario) payload.usuario_id = usuario;
+        if (registro) payload.registro_id = registro;
+        if (limit) payload.limit = Number(limit);
+
+        const data = await API.usuarios.consultarAuditoria(payload);
+        const registros = Array.isArray(data?.registros) ? data.registros : [];
+
+        if (!registros.length) {
+          resultados.innerHTML = '<div class="alert alert-info">No se encontraron registros de auditoría.</div>';
+          return;
+        }
+
+        resultados.innerHTML = `
+          <div class="alert alert-secondary mb-3">
+            <strong>${data?.conteo ?? registros.length}</strong> registros encontrados.
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead style="background-color: #f8f9fa;">
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tabla</th>
+                  <th>Operación</th>
+                  <th>Registro</th>
+                  <th>Usuario</th>
+                  <th>Cambios</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${registros.map(item => {
+                  const perfiles = item?.perfiles || {};
+                  const usuarioNombre = [perfiles?.nombres, perfiles?.apellidos].filter(Boolean).join(' ') || perfiles?.username || 'Sistema';
+                  const cambios = item?.cambios ? JSON.stringify(item.cambios, null, 2) : '-';
+                  return `
+                    <tr>
+                      <td>${item?.created_at ? new Date(item.created_at).toLocaleString('es-VE') : '-'}</td>
+                      <td><strong>${item?.tabla || '-'}</strong></td>
+                      <td><span class="badge ${item?.operacion === 'UPDATE' ? 'bg-warning text-dark' : item?.operacion === 'DELETE' ? 'bg-danger' : 'bg-success'}">${item?.operacion || '-'}</span></td>
+                      <td>${item?.registro_id || '-'}</td>
+                      <td>${usuarioNombre}</td>
+                      <td><pre class="mb-0" style="white-space: pre-wrap; font-size: 0.8rem; max-width: 320px;">${cambios}</pre></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (error) {
+        console.error('Error consultando auditoría:', error);
+        resultados.innerHTML = `<div class="alert alert-danger">Error al consultar auditoría: ${error.message}</div>`;
+      }
     }
 
     async function cargarSistema() {

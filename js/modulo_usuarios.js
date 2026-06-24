@@ -281,17 +281,20 @@ async function guardarUsuario() {
 
   if (!id) {
     payload.password = document.getElementById("password").value.trim();
-
-    await supabase.functions.invoke("users-create_user", {
-      body: payload,
-      headers: { Authorization: `Bearer ${tokenGlobal}` }
+    await API.usuarios.crear(payload.email, payload.password, {
+      rol: payload.rol,
+      nombre: payload.nombres,
+      apellido: payload.apellidos,
+      cedula: payload.cedula,
+      especialidad: payload.especialidad || null,
     });
   } else {
     payload.user_id = id;
-
-    await supabase.functions.invoke("users-update_user", {
-      body: payload,
-      headers: { Authorization: `Bearer ${tokenGlobal}` }
+    await API.usuarios.actualizar(id, {
+      nombre: payload.nombres,
+      apellido: payload.apellidos,
+      cedula: payload.cedula,
+      rol: payload.rol,
     });
   }
 
@@ -303,18 +306,12 @@ async function guardarUsuario() {
 // Activar / Desactivar
 // -------------------------------------------------------------
 async function desactivarUsuario(id) {
-  await supabase.functions.invoke("users-disable_user", {
-    body: { user_id: id },
-    headers: { Authorization: `Bearer ${tokenGlobal}` }
-  });
+  await API.usuarios.deshabilitar(id);
   cargarTablaUsuarios(1);
 }
 
 async function activarUsuario(id) {
-  await supabase.functions.invoke("users-enable_user", {
-    body: { user_id: id },
-    headers: { Authorization: `Bearer ${tokenGlobal}` }
-  });
+  await API.usuarios.habilitar(id);
   cargarTablaUsuarios(1);
 }
 

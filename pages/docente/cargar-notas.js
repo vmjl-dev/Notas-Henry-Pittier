@@ -257,30 +257,14 @@ async function cargarEvaluacionesMateria() {
     estadoApp.materiaActual = materiaId;
     estadoApp.lapsoActual = lapsoId;
 
-    // Obtener evaluaciones
-    const { data, error } = await supabase
-      .from("evaluaciones")
-      .select(`
-        id,
-        nombre_evaluacion,
-        tipo_evaluacion_id,
-        instrumento_id,
-        fecha,
-        valor_maximo,
-        porcentaje,
-        descripcion,
-        tipos_evaluacion (nombre),
-        instrumentos_evaluacion (nombre)
-      `)
-      .eq("docente_id", estadoApp.usuarioId)
-      .eq("seccion_id", estadoApp.seccionActual)
-      .eq("lapso_id", lapsoId)
-      .eq("materia_id", materiaId)
-      .order("fecha", { ascending: true });
+    const evaluaciones = await API.evaluaciones.listar({
+      docente_id: estadoApp.usuarioId,
+      seccion_id: estadoApp.seccionActual,
+      materia_id: materiaId,
+      lapso_id: lapsoId,
+    });
 
-    if (error) throw error;
-
-    estadoApp.evaluacionesMateria = data || [];
+    estadoApp.evaluacionesMateria = evaluaciones || [];
 
     // Mostrar evaluaciones
     mostrarEvaluacionesExistentes();
@@ -292,8 +276,8 @@ async function cargarEvaluacionesMateria() {
     verificarVentanaCarga(lapsoId);
 
     // Cargar tabla de estudiantes
-    if (data && data.length > 0) {
-      mostrarTablaEstudiantes(data[0].id); // Mostrar estudiantes de la primera evaluación
+    if (estadoApp.evaluacionesMateria.length > 0) {
+      mostrarTablaEstudiantes(estadoApp.evaluacionesMateria[0].id);
       document.getElementById("card-estudiantes").style.display = "block";
     } else {
       document.getElementById("card-estudiantes").style.display = "none";
@@ -378,6 +362,7 @@ async function crearEvaluacion(event) {
   const instrumento = parseInt(document.getElementById("select-instrumento-eval").value);
   const porcentaje = parseFloat(document.getElementById("input-porcentaje").value);
   const valorMaximo = parseFloat(document.getElementById("input-valor-maximo").value);
+  const descripcion = document.getElementById("input-descripcion-eval").value;
 
   // Validaciones
   if (porcentaje > 25) {
@@ -402,24 +387,25 @@ async function crearEvaluacion(event) {
   mostrarCargando(true, "Creando evaluación...");
 
   try {
-    const { data, error } = await supabase
-      .from("evaluaciones")
-      .insert({
-        docente_id: estadoApp.usuarioId,
-        seccion_id: estadoApp.seccionActual,
-        lapso_id: estadoApp.lapsoActual,
-        materia_id: estadoApp.materiaActual,
-        tipo_evaluacion_id: tipoEval,
-        instrumento_id: instrumento,
-        nombre_evaluacion: nombre,
-        fecha: new Date(fecha).toISOString(),
-        valor_maximo: valorMaximo,
-        porcentaje: porcentaje,
-        descripcion: document.getElementById("input-descripcion-eval").value
-      })
-      .select();
+    const payload = {
+      nombre,
+      porcentaje,
+      materia_id: Number(estadoApp.materiaActual),
+      seccion_id: Number(estadoApp.seccionActual),
+      lapso_id: Number(estadoApp.lapsoActual),
+      docente_id: estadoApp.usuarioId,
+      fecha,
+      valor_maximo: valorMaximo,
+      tecnica: tipoEval,
+      instrumento,
+      descripcion,
+    };
 
-    if (error) throw error;
+    const data = await API.evaluaciones.crear(payload);
+
+    if (!data?.ok) {
+      throw new Error(data?.error || "No se pudo crear la evaluación");
+    }
 
     mostrarExito("Evaluación creada exitosamente", 2000);
 
@@ -447,32 +433,41 @@ async function mostrarTablaEstudiantes(evaluacionId) {
   estadoApp.evaluacionActual = evaluacionId;
 
   try {
-    // Obtener evaluación
-    const { data: evalData, error: evalError } = await supabase
-      .from("evaluaciones")
-      .select("*")
-      .eq("id", evaluacionId)
-      .single();
+    const evalData = await API.evaluaciones.obtenerPorId(evaluacionId);
+    if (!evalData) throw new Error("No se encontró la evaluación");
 
-    if (evalError) throw evalError;
-
-    // Obtener notas ya cargadas
     const { data: notas, error: notasError } = await supabase
-      .from("calificaciones")
-      .select("estudiante_id, nota, asistencia, observacion")
+      .from("evaluaciones_notas")
+      .select("estudiante_id, nota, observacion")
       .eq("evaluacion_id", evaluacionId);
 
-    if (notasError) throw notasError;
+    let notasMap = {};
+    if (notasError) {
+      const { data: notasLegacy, error: notasLegacyError } = await supabase
+        .from("calificaciones")
+        .select("estudiante_id, nota, asistencia, observacion")
+        .eq("evaluacion_id", evaluacionId);
 
-    // Mapear notas
-    const notasMap = {};
-    notas?.forEach(n => {
-      notasMap[n.estudiante_id] = {
-        nota: n.nota,
-        asistencia: n.asistencia,
-        observacion: n.observacion
-      };
-    });
+      if (notasLegacyError) throw notasLegacyError;
+
+      notasMap = (notasLegacy || []).reduce((acc, n) => {
+        acc[n.estudiante_id] = {
+          nota: n.nota,
+          asistencia: n.asistencia,
+          observacion: n.observacion,
+        };
+        return acc;
+      }, {});
+    } else {
+      notasMap = (notas || []).reduce((acc, n) => {
+        acc[n.estudiante_id] = {
+          nota: n.nota,
+          asistencia: true,
+          observacion: n.observacion,
+        };
+        return acc;
+      }, {});
+    }
 
     // Construir tabla
     let html = "";
@@ -591,12 +586,14 @@ async function guardarNotas() {
         return;
       }
 
-      // Guardar usando UPSERT (inserta o actualiza)
-      const { error } = await supabase
-        .from("calificaciones")
-        .upsert(notasAGuardar, { onConflict: "evaluacion_id,estudiante_id" });
+      const response = await API.evaluaciones.guardarNotas(
+        estadoApp.evaluacionActual,
+        notasAGuardar
+      );
 
-      if (error) throw error;
+      if (!response?.ok) {
+        throw new Error(response?.message || response?.error || "No se pudieron guardar las notas");
+      }
 
       mostrarExito(`${notasAGuardar.length} notas guardadas exitosamente`, 2000);
       mostrarCargando(false);

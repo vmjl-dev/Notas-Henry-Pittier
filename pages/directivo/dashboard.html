@@ -163,7 +163,8 @@
       document.querySelectorAll('.nav-item').forEach(item => {
         item.classList.remove('active');
       });
-      event.target.closest('.nav-item').classList.add('active');
+      const activeLink = document.querySelector(`.nav-item[href*="${seccion}"]`);
+      if (activeLink) activeLink.classList.add('active');
 
       switch(seccion) {
         case 'inicio':
@@ -187,7 +188,7 @@
     async function cargarInicio() {
       const contentArea = document.getElementById('contentArea');
       try {
-        const periodos = await API.periodos.obtenerActivo();
+        const periodoActivo = await API.periodos.obtenerActivo();
         const usuarios = await API.usuarios.listar();
         const estudiantes = await API.estudiantes.listar();
 
@@ -214,7 +215,7 @@
             </div>
             <div class="col-md-6 col-lg-4">
               <div class="stat-card">
-                <div class="stat-number">${periodos ? 'Activo' : 'Cerrado'}</div>
+                <div class="stat-number">${periodoActivo ? 'Activo' : 'Cerrado'}</div>
                 <div class="stat-label">Período Académico</div>
               </div>
             </div>
@@ -225,7 +226,7 @@
               <h5 class="mb-0"><i class="bi bi-info-circle"></i> Información Académica</h5>
             </div>
             <div class="card-body">
-              <p><strong>Período Actual:</strong> ${periodos?.nombre || 'No hay período activo'}</p>
+              <p><strong>Período Actual:</strong> ${periodoActivo?.nombre || 'No hay período activo'}</p>
               <p><strong>Personal Administrativo:</strong> ${adminCount} personas</p>
               <p><strong>Estudiantes Activos:</strong> ${estudiantes?.length || 0}</p>
             </div>

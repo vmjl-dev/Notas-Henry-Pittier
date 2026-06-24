@@ -416,8 +416,6 @@
 
         document.getElementById('materiaSelect').innerHTML = '<option value="">-- Todas --</option>';
       } catch(error) {
-
-      } catch(error) {
         console.error('Error:', error);
       }
     }
@@ -534,6 +532,11 @@
         console.error('Error cargando materias:', error);
       }
       cargarEstudiantesSeccion();
+    }
+
+    async function cargarHistorial() {
+      const contentArea = document.getElementById('contentArea');
+      contentArea.innerHTML = `
         <div class="page-header">
           <h2><i class="bi bi-clock-history"></i> Historial de Notas Cargadas</h2>
         </div>

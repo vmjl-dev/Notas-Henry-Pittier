@@ -17,25 +17,17 @@ async function cargarEstudiantes() {
     limite: window._tamanoPagina
   };
 
-  const res = await fetch("/functions/v1/listar-estudiantes", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${window._session.access_token}`
-    },
-    body: JSON.stringify(filtros)
-  });
+  try {
+    const data = await API.estudiantes.listar(filtros);
+    const estudiantes = Array.isArray(data?.estudiantes) ? data.estudiantes : Array.isArray(data) ? data : [];
+    const total = data?.total || estudiantes.length;
 
-  const data = await res.json();
-
-  if (!data.ok) {
-    console.error("Error listando estudiantes:", data.error);
-    return;
+    window._estudiantes = estudiantes;
+    renderizarTablaEstudiantes();
+    renderizarPaginacionEstudiantes(total);
+  } catch (error) {
+    console.error("Error listando estudiantes:", error);
   }
-
-  window._estudiantes = data.estudiantes;
-  renderizarTablaEstudiantes();
-  renderizarPaginacionEstudiantes(data.total);
 }
 
 function renderizarTablaEstudiantes() {

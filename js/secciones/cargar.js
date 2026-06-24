@@ -2,17 +2,9 @@
 
 
 async function cargarAniosEscolares() {
-  const res = await fetch("/functions/v1/periodos-list_anios", {
-    headers: { Authorization: `Bearer ${session?.access_token}` }
-  });
-
-  if (!res.ok) {
-    console.error("Error al cargar años escolares");
-    return;
-  }
-
-  const json = await res.json();
-  const data = json.data || [];
+  try {
+    const data = await API.periodos.listarAnios();
+    const items = Array.isArray(data) ? data : data?.data || [];
 
   const selects = [
     document.getElementById("filtroAnio"),
@@ -20,39 +12,34 @@ async function cargarAniosEscolares() {
     document.getElementById("editarAnio")
   ];
 
-  selects.forEach(sel => {
-    sel.innerHTML = "";
-    data.forEach(a => {
-      sel.innerHTML += `<option value="${a.id_anio}">${a.nombre}</option>`;
+    selects.forEach(sel => {
+      sel.innerHTML = "";
+      items.forEach(a => {
+        sel.innerHTML += `<option value="${a.id_anio}">${a.nombre}</option>`;
+      });
     });
-  });
+  } catch (error) {
+    console.error("Error al cargar años escolares", error);
+  }
 }
 
 // Cargar secciones
 async function cargarSecciones() {
   const anio = document.getElementById("filtroAnio").value;
 
-  const res = await fetch(`/functions/v1/secciones-listar?anio_escolar_id=${anio}`, {
-    headers: { Authorization: `Bearer ${session?.access_token}` }
-  });
+  try {
+    const data = await API.secciones.listar({ anio_escolar_id: anio });
+    const items = Array.isArray(data) ? data : data?.items || data?.secciones || [];
 
-  if (!res.ok) {
-    console.error("Error al cargar secciones");
-    return;
-  }
+    // Guardar en memoria
+    window._secciones = items;
+    window._seccionesFiltradas = [...items];
+    renderizarTabla();
 
-  const data = await res.json();
+    const tbody = document.getElementById("tablaSecciones");
+    tbody.innerHTML = "";
 
-  // Guardar en memoria
-  window._secciones = data;
-window._seccionesFiltradas = [...data]; // copia para búsqueda/orden/paginación
-renderizarTabla();
-
-
-  const tbody = document.getElementById("tablaSecciones");
-  tbody.innerHTML = "";
-
-  data.forEach(sec => {
+    items.forEach(sec => {
     tbody.innerHTML += `
       <tr>
         <td>${sec.nombre}</td>

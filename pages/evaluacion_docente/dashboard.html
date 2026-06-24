@@ -208,7 +208,8 @@
       document.querySelectorAll('.nav-item').forEach(item => {
         item.classList.remove('active');
       });
-      event.target.closest('.nav-item').classList.add('active');
+      const activeLink = document.querySelector(`.nav-item[href*="${seccion}"]`);
+      if (activeLink) activeLink.classList.add('active');
 
       switch(seccion) {
         case 'inicio':

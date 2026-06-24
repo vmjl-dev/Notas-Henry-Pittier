@@ -39,22 +39,10 @@ document.getElementById("btnConfirmarRepetir").addEventListener("click", async (
   btn.disabled = true;
 
   try {
-    const res = await fetch("/functions/v1/repetir-grado", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${window._session.access_token}`
-      },
-      body: JSON.stringify({
-        id_inscripcion,
-        nueva_seccion
-      })
-    });
+    const data = await API.estudiantes.repetir(id_inscripcion);
 
-    const data = await res.json();
-
-    if (!data.ok) {
-      alert("Error: " + data.error);
+    if (!data?.ok) {
+      alert("Error: " + (data?.error || "Error inesperado"));
       return;
     }
 

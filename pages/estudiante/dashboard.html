@@ -164,9 +164,8 @@
       document.querySelectorAll('.nav-item').forEach(item => {
         item.classList.remove('active');
       });
-      if (event?.target) {
-        event.target.closest('.nav-item').classList.add('active');
-      }
+      const activeLink = document.querySelector(`.nav-item[href*="${seccion}"]`);
+      if (activeLink) activeLink.classList.add('active');
 
       switch(seccion) {
         case 'inicio':
@@ -187,7 +186,9 @@
         const usuario = sessionAPI.obtenerUsuario();
         const periodoActivo = await API.periodos.obtenerActivo();
         const estudiantes = await API.estudiantes.listar();
-        const miEstudiante = estudiantes.find(e => e.user_id === usuario.user_id);
+        const miEstudiante = Array.isArray(estudiantes)
+          ? estudiantes.find(e => e.user_id === usuario.user_id || e.id === usuario.user_id)
+          : null;
 
         contentArea.innerHTML = `
           <div class="page-header">
@@ -197,13 +198,13 @@
           <div class="row">
             <div class="col-md-6 col-lg-4">
               <div class="stat-card">
-                <div class="stat-number">0.0</div>
+                <div class="stat-number">${miEstudiante?.promedio ?? '0.0'}</div>
                 <div class="stat-label">Promedio General</div>
               </div>
             </div>
             <div class="col-md-6 col-lg-4">
               <div class="stat-card">
-                <div class="stat-number">0</div>
+                <div class="stat-number">${miEstudiante?.materias_count ?? '0'}</div>
                 <div class="stat-label">Materias Cursando</div>
               </div>
             </div>
@@ -252,7 +253,9 @@
       try {
         const usuario = sessionAPI.obtenerUsuario();
         const estudiantes = await API.estudiantes.listar();
-        const miEstudiante = estudiantes.find(e => e.user_id === usuario.user_id);
+        const miEstudiante = Array.isArray(estudiantes)
+          ? estudiantes.find(e => e.user_id === usuario.user_id || e.id === usuario.user_id)
+          : null;
 
         contentArea.innerHTML = `
           <div class="page-header">

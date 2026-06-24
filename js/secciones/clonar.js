@@ -34,18 +34,12 @@ async function ejecutarClonado(event) {
   };
 
   try {
-    const res = await fetch("/functions/v1/secciones-clonar", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`
-      },
-      body: JSON.stringify(body)
-    });
+    const data = await API.secciones.clonarAOtroAnio(
+      body.id_seccion_origen,
+      body.anio_destino || null
+    );
 
-    const data = await res.json();
-
-    if (data.error) {
+    if (data?.error) {
       alert("Error: " + data.error);
       return;
     }
